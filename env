@@ -7,9 +7,13 @@ clink() {
     mkdir -p ~/.pi/agent/sessions
     podman run -it --rm \
         --init \
+        --userns keep-id:uid=1001,gid=1001 \
+        --user 1001:1001 \
         --hostname pi.local \
+        --name the-clink \
         --env LLAMA_SERVER_URL=${LLAMA_SERVER_URL:-http://host.containers.internal:9931} \
         --env MEILISEARCH_URL=${MEILISEARCH_URL:-http://host.containers.internal:7700} \
+        --volume "$(clean_path "$HOME")/.pi/agent/auth.json:/home/user/.pi/agent/auth.json" \
         --volume "$(clean_path "$HOME")/.pi/agent/sessions:/home/user/.pi/agent/sessions" \
         --volume "$(clean_path "$PWD"):/home/user/$(basename "$PWD")" \
         the-clink-pi \

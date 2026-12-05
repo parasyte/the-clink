@@ -1,10 +1,5 @@
 FROM ubuntu:26.04
 
-# Create an unprivileged user and setup environment
-RUN useradd --create-home --shell /bin/bash user && \
-    mkdir -p /home/user/models && \
-    chown user:user /home/user/models
-
 # Install Dependencies
 RUN apt-get update && \
     apt-get upgrade -y && \
@@ -12,6 +7,11 @@ RUN apt-get update && \
         build-essential ca-certificates cmake curl git gnupg2 && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
+
+# Create an unprivileged user and setup environment
+RUN useradd --create-home --shell /bin/bash user && \
+    mkdir -p /home/user/models && \
+    chown user:user /home/user/models
 
 # Download models
 # NOTE: Keeping models in the image makes the server start up much faster.
@@ -31,7 +31,7 @@ RUN curl --proto '=https' --tlsv1.2 -fsSLo /tmp/cuda-keyring_1.1-1_all.deb \
     rm -rf /tmp/*
 
 # Build llama.cpp
-ARG LLAMA_COMMIT=1d81992784448f66891d1bcde17852e920198f10
+ARG LLAMA_COMMIT=986cb96a8dd01c2242f200d049fe7fd4445fd723
 RUN git clone https://github.com/ggml-org/llama.cpp.git /tmp/llama.cpp && \
     git -C /tmp/llama.cpp checkout "${LLAMA_COMMIT}" && \
     cd /tmp/llama.cpp && \
@@ -48,6 +48,6 @@ WORKDIR /home/user
 RUN mkdir -p /home/user/.config/llama.cpp
 
 # Copy configuration
-COPY --chown=user:user llama/config.ini /home/user/.config/llama.cpp/config.ini
+COPY --chown=user:user llama-env/config.ini /home/user/.config/llama.cpp/config.ini
 
 CMD ["/usr/local/bin/llama-server", "--models-preset", "/home/user/.config/llama.cpp/config.ini"]

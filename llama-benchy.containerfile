@@ -1,8 +1,5 @@
 FROM ubuntu:26.04
 
-# Create an unprivileged user and setup environment
-RUN useradd --create-home --shell /bin/bash user
-
 # Install Dependencies
 RUN apt-get update && \
     apt-get upgrade -y && \
@@ -10,12 +7,16 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
+# Create an unprivileged user and setup environment
+RUN useradd --create-home --shell /bin/bash user
+
 # Run as an unprivileged user
 USER user
 WORKDIR /home/user
 
 # Install uv
-RUN curl --proto '=https' --tlsv1.2 -fsSL https://astral.sh/uv/install.sh | sh
+ARG UV_VERSION=0.13.13
+RUN APP_VERSION="$UV_VERSION" curl --proto '=https' --tlsv1.2 -fsSL "https://astral.sh/uv/install.sh" | sh
 
 # Install llama-benchy
 ARG BENCHY_COMMIT=e9be344578cec17745066b220798b80a0d2686d3

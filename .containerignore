@@ -2,8 +2,8 @@
 *
 
 # Except the config files
-!.pi/
-!llama/
+!clink-env/
+!llama-env/
 
 # Never include node_modules, even within the allowed directories
 node_modules/
