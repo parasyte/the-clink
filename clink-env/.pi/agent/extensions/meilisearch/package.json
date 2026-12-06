@@ -2,7 +2,7 @@
     "name": "pi-meilisearch-rag",
     "version": "0.1.0",
     "private": true,
-    "description": "Passive Meilisearch RAG for the pi coding agent",
+    "description": "Meilisearch RAG for the pi coding agent: passive context injection plus index query tools (project_search, index_files, index_chunk, index_admin) and an agent-managed observations index (obs_write, obs_search, obs_list, obs_delete) for knowledge that does not live in project files",
     "dependencies": {
         "meilisearch": "^0.60.0"
     },
