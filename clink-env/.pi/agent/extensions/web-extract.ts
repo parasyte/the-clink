@@ -1,9 +1,7 @@
 /**
  * Web Extract Extension (Kagi)
  *
- * Adds a `web_extract` tool backed by the Kagi Extract API
- * (POST https://kagi.com/api/v1/extract, billed per extracted page,
- * see https://kagi.com/api/pricing).
+ * Adds a `web_extract` tool backed by the Kagi Extract API.
  *
  * Given 1-10 HTTPS URLs, fetches each page concurrently and returns the
  * extracted markdown content, one section per URL.
@@ -36,9 +34,7 @@ function readApiKey(): string {
     try {
         const fromFile = readFileSync(KAGI_KEY_FILE, "utf8").trim();
         if (fromFile) return fromFile;
-    } catch {
-        // fall through to error
-    }
+    } catch {}
     throw new Error(
         `Kagi API key not found. Set KAGI_API_KEY or create ${KAGI_KEY_FILE} (generate one at kagi.com/api).`,
     );
@@ -80,7 +76,7 @@ interface ExtractResponse {
     errors?: ErrorDetail[];
 }
 
-/** Error envelope returned for non-2xx responses; uses `error` (not `errors`). */
+/** Error envelope returned for non-2xx responses. */
 interface ErrorEnvelope {
     meta?: Record<string, unknown>;
     data?: unknown;
@@ -176,15 +172,12 @@ const webExtractTool = defineTool({
             if (response.status === 429) {
                 throw new Error("Kagi API rate limited or usage limit exhausted (429).");
             }
-            // ErrorEnvelope: { meta, data, error: [{ code, message, location }] }
             let detail = ` ${errBody.slice(0, 200)}`;
             try {
                 const parsed = JSON.parse(errBody) as ErrorEnvelope;
                 const message = parsed.error?.[0]?.message?.trim();
                 if (message) detail = ` ${message}`;
-            } catch {
-                // keep raw body slice
-            }
+            } catch {}
             throw new Error(`Kagi extract failed: HTTP ${response.status}${detail}`);
         }
 

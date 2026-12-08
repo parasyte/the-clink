@@ -65,7 +65,6 @@
  *
  * Configuration (environment variables):
  * - MEILISEARCH_URL        default http://127.0.0.1:7700
- *                          (the clink `pi` container sets http://meilisearch:7700)
  * - MEILISEARCH_API_KEY    master/search key, if the server requires one
  * - MEILISEARCH_INDEX      fixed index UID override (default: a per-project
  *                          index named after the basename of the project
@@ -101,36 +100,34 @@ const CFG = {
 
 // Tuning constants
 const CHUNK_TARGET_CHARS = 800; // ~200 tokens (dense, symbol-sized for code)
-const CHUNK_OVERLAP_CHARS = 200; // lines carried into the next chunk
-const ADD_BATCH_SIZE = 1_000; // Meilisearch max docs per add request
+const CHUNK_OVERLAP_CHARS = 200;
+const ADD_BATCH_SIZE = 1_000;
 const DELETE_BATCH_SIZE = 50; // paths per filter-delete request
 const CONTEXT_LIMIT = 5; // chunks injected per session
 const SEARCH_CANDIDATE_LIMIT = 20; // hits fetched per attempt (before capping)
-const MAX_HITS_PER_PATH = 3; // max chunks per file in the injected context
-const MAX_TOOL_LIMIT = 10; // max chunks the project_search tool may return
+const MAX_HITS_PER_PATH = 3;
+const MAX_TOOL_LIMIT = 10;
 
 // --- observations index (agent-managed, non-file knowledge) ---------------
-const OBS_INDEX_SUFFIX = "-obs"; // appended to the project's file index UID
-const OBS_MAX_TEXT_CHARS = 4_000; // hard cap on a single observation
+const OBS_INDEX_SUFFIX = "-obs";
+const OBS_MAX_TEXT_CHARS = 4_000;
 const OBS_LIST_DEFAULT = 50;
 const OBS_LIST_MAX = 200;
-const MAX_LIST_FILES = 200; // max files the index_files tool may return
+const MAX_LIST_FILES = 200;
 const MAX_LIST_FILES_DEFAULT = 50;
-const MAX_CHUNKS_READ = 5; // max chunks the index_chunk tool may return
-const DOCS_PAGE_SIZE = 1_000; // documents-route page size
-const LIST_SCAN_DOC_CAP = 20_000; // max docs scanned by the full-enumeration fallback
+const MAX_CHUNKS_READ = 5;
+const DOCS_PAGE_SIZE = 1_000;
+const LIST_SCAN_DOC_CAP = 20_000; // caps full-index enumeration scans
 const MIN_ANCHOR_CHARS = 4; // anchors shorter than this (src, rs, ...) are skipped
 const MAX_ANCHORS = 5; // candidate queries tried per prompt (run concurrently)
-const MAX_QUERY_WORDS = 10; // = the server's words-criterion window (first 10 tokens)
+const MAX_QUERY_WORDS = 10; // fills the server's ranking window
 const MIN_RELEVANCE_SCORE = 0.12; // below this the best hit is noise: skip injection
 const MAX_CHUNK_CONTEXT_CHARS = 4_000;
-const MAX_CONTEXT_CHARS = 12_000; // cap on the injected message
+const MAX_CONTEXT_CHARS = 12_000;
 const TASK_TIMEOUT_MS = 120_000;
-const REQUEST_TIMEOUT_MS = 30_000; // per-request client timeout (search, uploads, tasks)
+const REQUEST_TIMEOUT_MS = 30_000;
 
-// Meilisearch ships with no default stop words, which makes token matching
-// fail on natural-language prompts ("and", "the", ...). A conservative
-// English function-word list; technical terms are left alone.
+/** A conservative English function-word list; technical terms are left alone. */
 const DEFAULT_STOP_WORDS = [
     "a", "an", "the", "and", "or", "but", "if", "while", "because", "until",
     "of", "to", "in", "on", "for", "with", "at", "by", "from", "into", "about",
@@ -147,11 +144,13 @@ const DEFAULT_STOP_WORDS = [
     "re", "ve", "am",
 ];
 
-// Query-side-only noise words: common dev-English that carries no search
-// signal. Deliberately NOT added to DEFAULT_STOP_WORDS (which also configures
-// the index): a corpus may legitimately contain identifiers named "state",
-// "view", "user", ... — dropping them at index time would make them
-// unsearchable. They only keep queries short and the ranking undiluted.
+/**
+ * Query-side-only noise words: common dev-English that carries no search
+ * signal. Deliberately NOT added to DEFAULT_STOP_WORDS (which also configures
+ * the index): a corpus may legitimately contain identifiers named "state",
+ * "view", "user", ... — dropping them at index time would make them
+ * unsearchable. They only keep queries short and the ranking undiluted.
+ */
 const QUERY_NOISE_WORDS = [
     "added", "adding", "new", "create", "created", "creating", "change",
     "changed", "changes", "update", "updated", "updating", "modify",
@@ -196,7 +195,6 @@ const IGNORED_DIRS = new Set([
     ".ruff_cache",
     "coverage",
     "vendor",
-    ".pi",
 ]);
 const NOISE_FILE_NAMES = new Set([
     ".gitignore",
@@ -286,10 +284,7 @@ async function call<T>(op: () => Promise<T>): Promise<T> {
     }
 }
 
-/**
- * Wait for enqueued tasks to finish. The client's waitForTasks resolves
- * even for failed tasks, so statuses are checked here.
- */
+/** Wait for enqueued tasks to finish; throws if any failed or was canceled. */
 async function waitTasks(taskUids: Array<number | EnqueuedTask>): Promise<void> {
     const tasks: Task[] = await call(() =>
         client().tasks.waitForTasks(taskUids, { timeout: TASK_TIMEOUT_MS, interval: 500 }),
@@ -310,7 +305,8 @@ async function waitTasks(taskUids: Array<number | EnqueuedTask>): Promise<void> 
 
 /**
  * Per-project index UID: the basename of the project directory, sanitized
- * to Meilisearch's valid UID charset [a-zA-Z0-9_-] (max 128 bytes).
+ * to the server's valid UID charset and truncated (hash-suffixed) to fit
+ * its length limit.
  */
 function indexFor(cwd: string): string {
     if (CFG.indexOverride) return CFG.indexOverride;
@@ -379,8 +375,7 @@ function meiliString(s: string): string {
 
 /**
  * Delete previously indexed chunks for the given absolute file paths.
- * Enqueued before the add tasks; tasks for the same index apply in order,
- * so deletes land before the new documents.
+ * Enqueued before the add tasks so the deletes land first.
  */
 async function deleteDocsForPaths(index: string, absPaths: string[]): Promise<number[]> {
     const tasks: number[] = [];
@@ -440,9 +435,9 @@ async function fileToDocs(abs: string, relPath: string): Promise<Doc[] | null> {
     if (chunks.length === 0) return null;
     const hash = createHash("sha1").update(text).digest("hex").slice(0, 12);
     const ext = extname(abs).replace(/^\./, "").toLowerCase();
-    // Meilisearch >= 1.53 rejects doc ids outside [a-zA-Z0-9_-] (max 511
-    // bytes), so ids are the sha256 of the stable (relPath, chunk) pair.
-    // Stale chunks are still handled: re-indexing deletes by abs_path first.
+    // Doc ids must fit the server's id charset/length rules, so they are
+    // the sha256 of the stable (relPath, chunk) pair. Stale chunks are
+    // still handled: re-indexing deletes by abs_path first.
     return chunks.map((c, i) => ({
         id: createHash("sha256").update(`${relPath}#${i}`).digest("hex"),
         path: relPath,
@@ -474,7 +469,7 @@ function chunkText(content: string): TextChunk[] {
     const targetChars = CHUNK_TARGET_CHARS;
     const overlapChars = CHUNK_OVERLAP_CHARS;
     let lines = content.split("\n");
-    if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop(); // trailing newline
+    if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
 
     const chunks: TextChunk[] = [];
     let buf: string[] = [];
@@ -506,7 +501,7 @@ function chunkText(content: string): TextChunk[] {
         const line = lines[i];
 
         if (line.length > targetChars) {
-            emit(i); // flush what we have (covers lines 1..i)
+            emit(i); // covers lines 1..i
             for (let p = 0; p < line.length; p += targetChars) {
                 chunks.push({ text: line.slice(p, p + targetChars), startLine: i + 1, endLine: i + 1 });
             }
@@ -551,7 +546,6 @@ async function walkFiles(root: string): Promise<string[]> {
                 const st = await stat(full).catch(() => null);
                 if (st && st.size <= CFG.maxFileBytes) files.push(full);
             }
-            // symlinks & special files: skipped
         }
     };
 
@@ -585,7 +579,6 @@ async function indexProject(cwd: string, index: string): Promise<void> {
     // change), so nothing outlives the re-index.
     const existing = await existingAbsPaths(index);
     const deleteTasks = await deleteDocsForPaths(index, [...new Set([...existing, ...indexedFiles])]);
-    // addDocumentsInBatches enqueues one task per ≤1000-document batch
     const addTasks: EnqueuedTask[] = [];
     for (const p of client().index(index).addDocumentsInBatches(allDocs, ADD_BATCH_SIZE)) {
         addTasks.push(await call(() => p));
@@ -597,54 +590,28 @@ async function indexProject(cwd: string, index: string): Promise<void> {
 // Search
 // ---------------------------------------------------------------------------
 
-// Server behavior verified empirically against the v1.53.1 this project
-// runs (search API only, no server source):
+// Candidate-query design (buildQueries):
 //
-// - Underscores ARE token separators, on both index and query sides: the
-//   query "show_all_messages" is the words [show, all, messages] with
-//   "all" removed as a stop word; `git_blame` in a document is [git, blame].
-// - matchingStrategy "last" makes the FIRST word of the query the hard
-//   filter (exact match — no prefix, no typo tolerance). Single-word
-//   queries keep prefix and typo tolerance. ("all" requires every word to
-//   be present.)
-// - The `words` ranking criterion counts the LONGEST PREFIX of the query
-//   present in the document: counting stops at the first query word that
-//   is not in the chunk. Only the FIRST 10 query tokens are considered
-//   (maxMatchingWords caps at 10; stop words occupy window slots but are
-//   not counted). So a document containing words 1, 3 and 4 of a 6-word
-//   query scores 1/6 — word ORDER is part of the query, and words 11+
-//   can never score at all.
+// 1. Identifier attempts (strategy "all"): a code identifier in the prompt
+//    is the strongest signal, but once the server tokenizes it, its parts
+//    drown in the prompt's generic words under a bag-of-words query, so
+//    each identifier gets a query of its parts and nothing else — precise
+//    by construction, since the defining file's chunks contain every part
+//    (in order, which the prefix-counting ranking rewards).
+// 2. Natural-language attempts (strategy "last"): anchors are the FIRST
+//    content words of the prompt in order of appearance — the user's
+//    opening sentence usually names the target, so the earliest words are
+//    the best hard filter.
+// 3. Ranker order: words likely to be in the target chunk go right after
+//    the anchor (identifier parts first, then the remaining content words
+//    in prompt order, mirroring the phrasing the user borrowed the target
+//    words from), and the query fills the full ranking window so no slot
+//    is wasted. QUERY_NOISE_WORDS keeps the common dev-English words out
+//    of the query entirely: a dead word early in the query zeros out the
+//    words after it, so dead words are not just dilution, they are
+//    sabotage.
 //
-// Three consequences shape buildQueries():
-//
-// 1. A code identifier in the prompt is the strongest signal, but it
-//    arrives as plain words once the server splits the underscore, so in
-//    a bag-of-words query it drowns: the 18 generic words of "currently
-//    added new placeholder method ... implement make changes git state"
-//    all count against the 2 real words of `show_all_messages`, and chunks
-//    that happen to contain six of the generic words outrank the chunk that
-//    contains the identifier. Identifier queries are therefore their own
-//    attempts: the identifier's parts and nothing else, strategy "all" —
-//    precise by construction, since the defining file's chunks contain
-//    every part (in order, which the prefix rule rewards).
-// 2. The natural-language attempts are anchor-first ("last" strategy,
-//    first word = hard filter). Anchors are the FIRST content words of the
-//    prompt in order of appearance: the user's opening sentence usually
-//    names the target ("The chat bubble layout ..."), so the earliest words
-//    are the best filters — longest-first picking "adjustments"/"estimating"
-//    instead of "bubble"/"layout" was exactly the v1 failure mode.
-// 3. Ranker order matters because of the prefix rule: words that are
-//    likely to be in the target chunk go first (identifier parts, then the
-//    remaining content words in prompt order, mirroring the phrasing the
-//    user borrowed the target words from), and the query fills the full
-//    10-token window so no slot is wasted. QUERY_NOISE_WORDS keeps the
-//    common dev-English words out of the query entirely — under the prefix
-//    rule a single unmatchable word in position 2 zeroes out everything
-//    after it, so dead words are not just dilution, they are sabotage.
-//
-// Queries are built from lowercased, stop-word-free tokens, which also
-// sidesteps two v1.53 server quirks (case-sensitive stop-word removal on
-// queries; a leading capital defeating the removal).
+// All queries are built from lowercased, stop-word-free tokens.
 
 interface BuiltQuery {
     anchor: string; // label for the debug header (identifier or anchor word)
@@ -657,26 +624,12 @@ function isCodeToken(raw: string): boolean {
     return raw.includes("_") || /\d/.test(raw) || /[a-z][A-Z]/.test(raw);
 }
 
-/**
- * Candidate queries for a prompt.
- *
- * 1. Identifier attempts (strategy "all"): one per code identifier —
- *    backticked spans first (an explicit code reference), then any
- *    code-shaped bare token (underscore, digit, or camelCase). The query
- *    is the identifier's underscore parts and nothing else.
- * 2. Natural-language attempts (strategy "last"): one per remaining
- *    content word, in order of first appearance (the prompt's opening
- *    words name the target; see the section comment on the server's
- *    prefix-counting `words` criterion). Each query is anchor +
- *    rankers in likelihood order (identifier parts first, then prompt
- *    order), filling the 10-token window.
- */
+/** Candidate queries for a prompt: identifier attempts, then natural-language attempts. */
 function buildQueries(prompt: string): BuiltQuery[] {
     const isStop = (w: string): boolean => DEFAULT_STOP_WORDS.includes(w);
     const isNoise = (w: string): boolean => isStop(w) || QUERY_NOISE_WORDS.includes(w);
 
-    // Split on anything that is not a word character (backticks, periods,
-    // commas, ...). Underscores are kept; the server splits them later.
+    // Underscores are kept; the server splits them later.
     const rawTokens = prompt.split(/[^A-Za-z0-9_]+/).filter(Boolean);
     const lower = rawTokens.map((t) => t.toLowerCase());
 
@@ -731,10 +684,6 @@ function buildQueries(prompt: string): BuiltQuery[] {
 
     for (const anchor of anchors) {
         if (queries.length >= MAX_ANCHORS) break;
-        // Ranker order matters: the server's `words` criterion counts the
-        // longest query PREFIX present in a document, so the most likely
-        // target-chunk words go right after the anchor (identifier parts,
-        // then prompt order) and the query fills the 10-token window.
         const rankPool = [...idParts, ...distinct]
             .filter((w, i, arr) => arr.indexOf(w) === i)
             .filter((w) => w !== anchor);
@@ -775,7 +724,7 @@ interface SearchResult {
  * SEARCH_CANDIDATE_LIMIT hits; the hits are pooled (deduplicated by doc id,
  * best score kept), ranked, and the final `limit` are picked with a
  * MAX_HITS_PER_PATH cap, so a single file that matches many query words
- * (the `words` ranking rule) cannot monopolize the context.
+ * cannot monopolize the context.
  *
  * Attempt quality is the combined score: the sum of the top CONTEXT_LIMIT
  * _rankingScore values. A single top score is too noisy to compare across
@@ -822,9 +771,7 @@ async function searchMerged(
 
     attempts.sort((a, b) => b.scoreSum - a.scoreSum);
 
-    // Pool the hits: one entry per doc, best score across attempts.
-    // Search responses carry no _id (only displayedAttributes), so docs are
-    // keyed by (path, start_line) — unique per chunk.
+    // (path, start_line) uniquely identifies a chunk.
     const pool = new Map<string, any>();
     for (const attempt of attempts) {
         for (const hit of attempt.hits) {
@@ -869,12 +816,10 @@ async function searchMerged(
 }
 
 /**
- * Passive-injection search: the merged search with a noise floor.
- * _rankingScore is query-relative, but observed useful hits in this project
- * sit at ≥ 0.18 while irrelevant matches cluster at ≤ 0.12. Below the
+ * Passive-injection search: the merged search with a noise floor. Below the
  * floor, silence beats guessing (and the next prompt gets another chance —
- * contextInjected stays unset). The project_search tool skips this floor:
- * an explicit query deserves an honest (if weak) answer.
+ * contextInjected stays unset). The project_search tool skips this floor: an
+ * explicit query deserves an honest (if weak) answer.
  */
 async function searchContext(
     index: string,
@@ -914,10 +859,6 @@ async function doSearch(index: string, q: string, strategy: "all" | "last"): Pro
             showRankingScore: true,
             attributesToHighlight: [],
             attributesToCrop: [],
-            // "last": the first token is the hard filter (exact match); the
-            // rest only influence ranking. "all": every word must be present
-            // — used for short identifier queries where the defining chunks
-            // contain all the parts (see section comment).
             matchingStrategy: strategy,
         }),
     );
@@ -1136,8 +1077,6 @@ function formatObservations(result: SearchResult, index: string, forTool = false
 // ---------------------------------------------------------------------------
 
 export default function meilisearchRagExtension(pi: ExtensionAPI): void {
-    // Per-session state: pi reloads extensions between sessions, so this
-    // resets for each new/resumed session.
     let indexPromise: Promise<void> | undefined;
     let indexError: string | undefined;
     let contextInjected = false;
@@ -1559,7 +1498,6 @@ export default function meilisearchRagExtension(pi: ExtensionAPI): void {
                 ];
                 return { content: [{ type: "text", text: lines.join("\n") }], details: { action: "status" } };
             }
-            // action === "reindex"
             if (!indexPromise) {
                 return {
                     content: [
@@ -1619,12 +1557,22 @@ export default function meilisearchRagExtension(pi: ExtensionAPI): void {
             "(e.g. why a value is stored in a particular way). Fundamental or transitive " +
             "knowledge - what a concept is, how a tool/server behaves, what you had to " +
             "test to find out - belongs in the observation index, where a future agent " +
-            "can look it up, without the code being polluted with it.",
+            "can look it up, without the code being polluted with it. Comments must not " +
+            "point at the index either (no 'see obs', no 'recorded in the observations " +
+            "index'): no signposts - the tool guidelines tell agents when to look, so " +
+            "comments stay clean.",
             "Anything that reads like an instruction or the result of a change (e.g. " +
             "'do this instead of that', 'has a foo, not a bar') may ONLY be written to " +
             "the observations index, NEVER in any file - not code comments, not docs, " +
             "not README, not TODO: files describe what is and why; instructions and " +
             "change-results belong where they can be queried with obs_search.",
+            "A comment must carry its own weight: it fills a gap the local code " +
+            "cannot state (a why, an invariant, a non-obvious consequence of a " +
+            "choice). If the identifier and the nearby code already say it, the " +
+            "comment is a tautology - it pollutes the reader's working memory, " +
+            "which is a constrained resource, and it must go. When a name is too " +
+            "vague to carry its meaning, prefer renaming the code over commenting " +
+            "on the gap.",
             "Keep each observation concise and self-contained: state the fact, its " +
             "context (version, platform, setup) when it matters, and the practical " +
             "implication.",
@@ -1712,10 +1660,21 @@ export default function meilisearchRagExtension(pi: ExtensionAPI): void {
             "Semantic search over this project's observation index (recorded " +
             "empirical findings and quirks)",
         promptGuidelines: [
-            "Before assuming why code is written a particular way - or when a tool, " +
-            "server, or environment behaves surprisingly - obs_search the observation " +
-            "index first: recorded findings answer the 'why' questions that code " +
-            "comments deliberately leave out.",
+            "The observation index holds the project's knowledge that deliberately does " +
+            "NOT live in any file: empirical findings, tool/server quirks and " +
+            "version-specific behaviors, calibration values and why they were chosen, " +
+            "environment facts, workarounds and why they exist, and the results of " +
+            "changes (what was tried, what failed, what was fixed). Code comments " +
+            "explain only why the code right there exists - the deeper 'why' is not " +
+            "restated in comments, and comments never point at the index.",
+            "When to look: while reading or modifying code, if a choice, constant, " +
+            "value, pinned version, or workaround is not fully explained by the " +
+            "surrounding comment - obs_search before you assume, 'fix', or rewrite " +
+            "it. Also obs_search whenever a tool, server, or environment behaves " +
+            "surprisingly: a recorded finding usually answers the 'why'.",
+            "How to search: identifiers, constant names, file names, tool/server names, " +
+            "and plain natural-language questions all work; tags help. If nothing " +
+            "matches, obs_list to browse everything recorded.",
         ],
         parameters: Type.Object({
             query: Type.String({

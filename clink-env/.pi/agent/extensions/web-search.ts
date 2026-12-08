@@ -1,13 +1,10 @@
 /**
  * Web Search Extension (Kagi)
  *
- * Adds a `web_search` tool backed by the Kagi Search API
- * (POST https://kagi.com/api/v1/search, ~$0.012 per search).
+ * Adds a `web_search` tool backed by the Kagi Search API.
  *
  * Supports the `extract` option, which replaces the snippet of the top
- * results (max 3) with their full extracted page markdown. Extracted pages
- * are billed at the Extract API rate per page; no charge if there are no
- * results to extract.
+ * results (max 3) with their full extracted page markdown.
  *
  * API key resolution:
  * 1. KAGI_API_KEY environment variable
@@ -34,8 +31,7 @@ interface Hit {
 
 const KAGI_ENDPOINT = "https://kagi.com/api/v1/search";
 const KAGI_KEY_FILE = join(homedir(), ".config", "kagi", "api_key");
-// Kagi allows extracting up to 10 result pages; we cap at 3 to keep output
-// usable, and cap each extracted snippet so one giant page can't flood context.
+// Keep output usable: one giant page (or many) must not flood the context.
 const MAX_EXTRACT_COUNT = 3;
 const MAX_EXTRACT_CHARS = 20_000;
 
@@ -45,9 +41,7 @@ function readApiKey(): string {
     try {
         const fromFile = readFileSync(KAGI_KEY_FILE, "utf8").trim();
         if (fromFile) return fromFile;
-    } catch {
-        // fall through to error
-    }
+    } catch {}
     throw new Error(
         `Kagi API key not found. Set KAGI_API_KEY or create ${KAGI_KEY_FILE} (generate one at kagi.com/api).`,
     );

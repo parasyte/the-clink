@@ -32,8 +32,7 @@ WORKDIR /home/user
 
 # Install Rust toolchain
 ARG RUST_VERSION=1.100.0
-# Fastly was extremely slow today.
-# Workaround: https://github.com/rust-lang/rust/issues/119496#issuecomment-1881125322
+# Rust dist server mirror
 ENV RUSTUP_DIST_SERVER=https://cloudfront-static.rust-lang.org
 RUN curl --proto '=https' --tlsv1.2 -fsSL "https://sh.rustup.rs" | sh -s -- \
         -y --profile minimal --default-toolchain "$RUST_VERSION" --no-update-default-toolchain && \

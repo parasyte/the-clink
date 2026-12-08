@@ -93,7 +93,7 @@ podman logs -f the-clink-llama
     alias cc=clink
     ```
 
-2. Running inference on an RTX 3090 or higher can use a lot of power needlessly. Power limiting the GPU to 290 W or so retains most of the performance at ~83% of the cost.
+2. Running inference on an RTX 3090 or higher can use a lot of power needlessly. Consider power limiting the GPU:
 
     Run as Administrator in a Windows terminal:
 
