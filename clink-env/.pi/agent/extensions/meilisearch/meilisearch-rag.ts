@@ -166,6 +166,8 @@ const QUERY_NOISE_WORDS = [
     "instead", "within", "without", "across", "extend", "extends",
     "ok", "okay", "first", "second", "third", "also",
     "bug", "bugs", "issue", "issues", "commit", "commits", "git",
+    "question", "questions", "answer", "answers", "explain", "evidence",
+    "decisive", "constraints", "repo", "repository",
 ];
 
 /** Directory and file names never worth indexing (keeps the corpus clean + fast). */
@@ -666,6 +668,24 @@ function buildQueries(prompt: string): BuiltQuery[] {
         if (parts.length === 1 && parts[0].length < MIN_ANCHOR_CHARS) continue;
         if (queries.length >= MAX_ANCHORS) break;
         queries.push({ anchor: raw.toLowerCase(), query: parts.join(" "), strategy: "all" });
+        for (const p of parts) if (!idParts.includes(p)) idParts.push(p);
+    }
+
+    // File paths name the artifact directly, so they get an exact attempt of
+    // their own ("llama-env/config.ini" -> "llama env config ini").
+    for (const m of prompt.matchAll(/[A-Za-z0-9_][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_.-]+)+\.[A-Za-z0-9]{1,8}(?=\s|$|[,):;])/g)) {
+        if (queries.length >= MAX_ANCHORS) break;
+        const span = m[0];
+        if (span.includes("://")) continue;
+        const parts = [
+            ...new Set(
+                span.toLowerCase().split(/[^A-Za-z0-9_]+/).filter((t) => t.length > 0 && !isStop(t)),
+            ),
+        ];
+        if (parts.length < 2 || !parts.some((p) => /[a-z]{2,}/.test(p))) continue;
+        const q = parts.join(" ");
+        if (queries.some((x) => x.query === q)) continue;
+        queries.push({ anchor: q, query: q, strategy: "all" });
         for (const p of parts) if (!idParts.includes(p)) idParts.push(p);
     }
 
