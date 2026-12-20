@@ -12,17 +12,20 @@ runtime := env_var_or_default('CRUN', 'podman')
 
 project := 'the-clink'
 
+# Inference engines known to this justfile (compose service names).
+engines := 'llamampere'
+
 # Build a single container.
 [arg("verbose", short="v", value="true")]
 _build name verbose="false" *device_flags:
     @echo "Building container '{{name}}'..."
-    @{{runtime}} build {{device_flags}} --tag {{project}}-{{name}}:latest -f {{name}}.containerfile . \
+    @{{runtime}} build {{device_flags}} --tag {{project}}-{{name}}:latest --file {{name}}.containerfile . \
         {{ if verbose == "true" { "" } else { f"> ./build/{{name}}-build.output" } }}
     @{{ if verbose == "true" { "" } else { f"echo 'Build output written to ./build/{{name}}-build.output'" } }}
 
 # Build all containers.
 [arg("verbose", short="v", value="true")]
-build verbose="false": (_build "llama-cuda" verbose "--device" "nvidia.com/gpu=all") (_build "pi" verbose) (_build "llama-benchy" verbose)
+build verbose="false": (_build "llamampere" verbose) (_build "pi" verbose) (_build "llama-benchy" verbose) (models)
     @echo "The Clanker Clink is ready"
 
 # Install a shell function into your profile for running the pi container.
@@ -70,17 +73,61 @@ install-nct:
         nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml && \
         nvidia-ctk cdi list'
 
-# Bring up the server
-up:
-    @{{runtime}} compose up -d
+# Download the models.
+models:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    RUNTIME="{{runtime}}"
+    "$RUNTIME" volume create --ignore the-clink_models
+    "$RUNTIME" run --rm --userns keep-id:uid=1001,gid=1001 --user 1001:1001 \
+        --entrypoint bash --volume the-clink_models:/models \
+        {{project}}-llamampere:latest \
+        -c 'set -e;
+            base="https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main";
+            for f in mmproj-BF16.gguf Qwen3.8-27B-UD-Q4_K_XL.gguf; do
+                if curl --proto "=https" --tlsv1.2 -fSLC - -o "/models/$f" "$base/$f"; then
+                    echo "fetched $f";
+                else
+                    rc=$?;
+                    if [ "$rc" -eq 33 ] && [ -s "/models/$f" ]; then
+                        echo "$f already complete";
+                    else
+                        echo "download of $f failed (curl rc=$rc); re-run: just models (resumes)" >&2;
+                        exit "$rc";
+                    fi;
+                fi;
+            done;
+            ls -lh /models/'
 
-# Tear down the server
-down:
-    @{{runtime}} compose down
+# Verify the models exist.
+_check_models:
+    @{{runtime}} run --rm --volume the-clink_models:/models {{project}}-llamampere:latest \
+        bash -c 'test -f /models/Qwen3.8-27B-UD-Q4_K_XL.gguf && test -f /models/mmproj-BF16.gguf && echo "model volume OK"' \
+        || { echo "Model volume not seeded. Run: just models"; exit 1; }
 
-# Run the benchmark
+# Bring up the services.
+up engine='llamampere': (_check_models)
+    @if ! echo "{{engines}}" | tr ' ' '\n' | grep -qx "{{engine}}"; then \
+        echo "Unknown engine '{{engine}}'. Known: {{engines}}"; exit 1; \
+    fi
+    @echo "Starting engine '{{engine}}'..."
+    @{{runtime}} compose --profile {{engine}} up --detach
+
+# Tear down the services.
+down engine='llamampere':
+    @{{runtime}} compose --profile {{engine}} down
+
+# Stop everything, then start a single engine.
+swap engine='llamampere': down
+    @if ! echo "{{engines}}" | tr ' ' '\n' | grep -qx "{{engine}}"; then \
+        echo "Unknown engine '{{engine}}'. Known: {{engines}}"; exit 1; \
+    fi
+    @echo "Swapping to engine '{{engine}}'..."
+    @just up {{engine}}
+
+# Benchmark the engine.
 bench:
-    @{{runtime}} run -it --rm {{project}}-llama-benchy:latest
+    @{{runtime}} run --interactive --tty --rm {{project}}-llama-benchy:latest
 
 # Remove all build artifacts.
 clean:

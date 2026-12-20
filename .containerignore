@@ -3,7 +3,7 @@
 
 # Except the config files
 !clink-env/
-!llama-env/
+!llamampere-env/
 
 # Never include node_modules, even within the allowed directories
 node_modules/

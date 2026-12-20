@@ -1,6 +1,6 @@
 # The Clanker Clink
 
-Containerize `pi.dev` and `llama.cpp`.
+Containerize [pi](https://pi.dev) and [llamAmpere](https://github.com/JakeATX/llamAmpere).
 
 
 # Dependencies
@@ -48,6 +48,12 @@ Run within this project's working directory:
 just up
 ```
 
+`just up` accepts an optional engine name. The only engine currently available is `llamampere`, which is the default:
+
+```bash
+just up llamampere
+```
+
 
 ## Stopping the service
 
@@ -56,6 +62,8 @@ When you are ready to stop the service, run within this project's working direct
 ```bash
 just down
 ```
+
+`just swap <engine>` stops everything and starts a different engine.
 
 
 ## Running the benchmark
@@ -78,10 +86,10 @@ clink
 <kbd>Ctrl+D</kbd> will exit `pi` to a shell, and <kbd>Ctrl+D</kbd> from the shell will detach and delete the container. The shell allows use of the `pi` CLI and interacting with the container.
 
 
-## Tailing `llama.cpp` logs
+## Tailing inference engine logs
 
 ```bash
-podman logs -f the-clink-llama
+podman compose logs -f llamampere
 ```
 
 
@@ -100,5 +108,3 @@ podman logs -f the-clink-llama
     ```bash
     nvidia-smi -pl 290
     ```
-
-3. The default `llama.cpp` config is optimized for a single 3090. You can replace it and rebuild the image quickly. `podman` will reuse the cached layers containing the model, CUDA Toolkit, and `llama.cpp`.

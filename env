@@ -5,7 +5,7 @@ clean_path() {
 
 clink() {
     mkdir -p ~/.pi/agent/sessions
-    podman run -it --rm \
+    podman run --interactive --tty --rm \
         --init \
         --userns keep-id:uid=1001,gid=1001 \
         --user 1001:1001 \

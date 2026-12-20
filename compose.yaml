@@ -1,11 +1,12 @@
 services:
-  llama:
-    image: the-clink-llama-cuda
-    container_name: the-clink-llama
+  llamampere:
+    profiles: ["llamampere"]
+    image: the-clink-llamampere
+    container_name: the-clink-llamampere
     init: true
     build:
       context: .
-      dockerfile: llama-cuda.containerfile
+      dockerfile: llamampere.containerfile
     healthcheck:
       test: ["CMD", "curl", "-f", "http://127.0.0.1:9931/health"]
       interval: 3s
@@ -15,8 +16,10 @@ services:
     devices:
       - "nvidia.com/gpu=all"
     command: [
-      "/usr/local/bin/llama-server", "--models-preset", "/home/user/.config/llama.cpp/config.ini",
+      "/usr/local/bin/llama-server", "--preset", "24dense", "--models-preset", "/home/user/.config/llama.cpp/config.ini",
     ]
+    volumes:
+      - models:/models
     ports:
       - "9931:9931"
 
@@ -35,3 +38,8 @@ services:
       - $HOME/.config/meilisearch:/meili_data
     ports:
       - "7700:7700"
+
+volumes:
+  models:
+    name: the-clink_models
+    external: true

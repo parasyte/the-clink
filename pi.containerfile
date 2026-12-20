@@ -31,7 +31,7 @@ ENV USER=user
 WORKDIR /home/user
 
 # Install Rust toolchain
-ARG RUST_VERSION=1.100.0
+ARG RUST_VERSION=1.100.1
 # Rust dist server mirror
 ENV RUSTUP_DIST_SERVER=https://cloudfront-static.rust-lang.org
 RUN curl --proto '=https' --tlsv1.2 -fsSL "https://sh.rustup.rs" | sh -s -- \
@@ -55,7 +55,7 @@ RUN curl --proto '=https' --tlsv1.2 -fsSL \
     npm install -g --ignore-scripts --omit=dev --no-audit --no-fund "npm@$NPM_VERSION"
 
 # Install pi.dev
-ARG PI_VERSION=1.8.0
+ARG PI_VERSION=1.10.0
 RUN . "$NVM_DIR/nvm.sh" && \
     npm install -g --ignore-scripts --omit=dev --no-audit --no-fund \
         "@earendil-works/pi-coding-agent@${PI_VERSION}"
