@@ -28,6 +28,7 @@ RUN curl --proto '=https' --tlsv1.2 -fsSL -o "/tmp/fd.tar.gz" \
 # Run as an unprivileged user
 USER user
 ENV USER=user
+ENV LLAMA_BASE_URL=http://host.containers.internal:9931
 WORKDIR /home/user
 
 # Install Rust toolchain

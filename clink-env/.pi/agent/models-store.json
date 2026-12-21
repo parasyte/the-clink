@@ -1,0 +1,73 @@
+{
+  "llama.cpp": {
+    "models": [
+      {
+        "id": "unsloth/Qwen3.8-27B-GGUF:Q4_K_XL",
+        "name": "unsloth/Qwen3.8-27B-GGUF:Q4_K_XL",
+        "api": "openai-completions",
+        "provider": "llama.cpp",
+        "baseUrl": "http://host.containers.internal:9931/v1",
+        "reasoning": true,
+        "thinkingLevelMap": {
+          "minimal": null,
+          "low": "low",
+          "medium": "medium",
+          "high": null,
+          "xhigh": "xhigh",
+          "max": null
+        },
+        "input": [
+          "text",
+          "image"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 262144,
+        "maxTokens": 262144,
+        "rank": 0,
+        "label": "preset",
+        "compat": {
+          "supportsStore": false,
+          "supportsUsageInStreaming": true,
+          "supportsStrictMode": false,
+          "maxTokensField": "max_tokens",
+          "supportsReasoningEffort": false,
+          "thinkingFormat": "chat-template",
+          "chatTemplateKwargs": {
+            "enable_thinking": {
+              "$var": "thinking.enabled"
+            },
+            "reasoning_effort": {
+              "$var": "thinking.effort"
+            }
+          }
+        }
+      },
+      {
+        "type": "classifier",
+        "id": "unsloth/Qwen3.8-27B-GGUF:Q4_K_XL",
+        "name": "unsloth/Qwen3.8-27B-GGUF:Q4_K_XL",
+        "api": "llama-cpp-classify",
+        "provider": "llama.cpp",
+        "baseUrl": "http://host.containers.internal:9931",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 262144,
+        "rank": 0,
+        "label": "preset"
+      }
+    ],
+    "checkedAt": 1797826720450
+  }
+}

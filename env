@@ -4,6 +4,7 @@ clean_path() {
 }
 
 clink() {
+    touch ~/.pi/agent/auth.json
     mkdir -p ~/.pi/agent/sessions
     podman run --interactive --tty --rm \
         --init \
