@@ -14,7 +14,7 @@ RUN useradd --create-home --shell /bin/bash user && \
     chown user:user /models
 
 # Install llamAmpere
-ARG LLAMAMPERE_VERSION=v0.9.1.2
+ARG LLAMAMPERE_VERSION=v0.9.2.3
 RUN TARBALL="llamampere-${LLAMAMPERE_VERSION}-linux-x86_64-cuda12-server.tar" && \
     curl --proto '=https' --tlsv1.2 -fsSL -o "/tmp/$TARBALL" \
         "https://github.com/JakeATX/llamAmpere/releases/download/${LLAMAMPERE_VERSION}/$TARBALL" && \
