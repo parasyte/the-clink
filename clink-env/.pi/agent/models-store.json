@@ -2,8 +2,8 @@
   "llama.cpp": {
     "models": [
       {
-        "id": "unsloth/Qwen3.8-27B-GGUF:Q4_K_XL",
-        "name": "unsloth/Qwen3.8-27B-GGUF:Q4_K_XL",
+        "id": "jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4:AI4",
+        "name": "jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4:AI4",
         "api": "openai-completions",
         "provider": "llama.cpp",
         "baseUrl": "http://host.containers.internal:9931/v1",
@@ -49,8 +49,8 @@
       },
       {
         "type": "classifier",
-        "id": "unsloth/Qwen3.8-27B-GGUF:Q4_K_XL",
-        "name": "unsloth/Qwen3.8-27B-GGUF:Q4_K_XL",
+        "id": "jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4:AI4",
+        "name": "jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4:AI4",
         "api": "llama-cpp-classify",
         "provider": "llama.cpp",
         "baseUrl": "http://host.containers.internal:9931",

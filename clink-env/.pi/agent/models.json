@@ -1,5 +1,15 @@
 {
     "providers": {
+        "llama-server": {
+            "baseUrl": "http://host.containers.internal:9931/v1",
+            "api": "openai-completions",
+            "apiKey": "dummy",
+            "models": [{
+                "id": "jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4:AI4",
+                "input": ["text", "image"],
+                "contextWindow": 262144
+            }]
+        },
         "vllm": {
             "baseUrl": "http://model.api:8001/v1",
             "api": "openai-completions",

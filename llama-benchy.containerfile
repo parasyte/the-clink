@@ -28,11 +28,11 @@ RUN git clone https://github.com/eugr/llama-benchy.git && \
 
 # Install tokenizer
 RUN . .venv/bin/activate && \
-    llama-benchy --base-url http://localhost:9931/v1 --model unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL \
+    llama-benchy --base-url http://localhost:9931/v1 --model jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4:AI4 \
         --tokenizer Qwen/Qwen-tokenizer >/dev/null ; \
     exit 0
 
 CMD ["bash", "-i", "-c", "source .venv/bin/activate && \
     llama-benchy --base-url http://host.containers.internal:9931/v1 \
-        --model unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL --tokenizer Qwen/Qwen-tokenizer \
+        --model jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4:AI4 --tokenizer Qwen/Qwen-tokenizer \
         --pp 512 --tg 128 --depth 0 4096 8192"]

@@ -2,7 +2,7 @@
   "lastChangelogVersion": "999.999.999",
   "enableInstallTelemetry": false,
   "defaultProvider": "llama.cpp",
-  "defaultModel": "unsloth/Qwen3.8-27B-GGUF:Q4_K_XL",
+  "defaultModel": "jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4:AI4",
   "defaultThinkingLevel": "xhigh",
   "theme": "dark",
   "quietStartup": false

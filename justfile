@@ -83,26 +83,32 @@ models:
         --entrypoint bash --volume the-clink_models:/models \
         {{project}}-llamampere:latest \
         -c 'set -e;
-            base="https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main";
-            for f in mmproj-BF16.gguf Qwen3.8-27B-UD-Q4_K_XL.gguf; do
-                if curl --proto "=https" --tlsv1.2 -fSLC - -o "/models/$f" "$base/$f"; then
-                    echo "fetched $f";
-                else
-                    rc=$?;
-                    if [ "$rc" -eq 33 ] && [ -s "/models/$f" ]; then
-                        echo "$f already complete";
+            repos=(
+                "unsloth/Qwen3.8-27B-GGUF:mmproj-BF16.gguf"
+                "jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4:qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4.gguf"
+            );
+            for entry in "${repos[@]}"; do
+                base="https://huggingface.co/${entry%%:*}/resolve/main";
+                for f in ${entry#*:}; do
+                    if curl --proto "=https" --tlsv1.2 -fSLC - -o "/models/$f" "$base/$f"; then
+                        echo "fetched $f";
                     else
-                        echo "download of $f failed (curl rc=$rc); re-run: just models (resumes)" >&2;
-                        exit "$rc";
+                        rc=$?;
+                        if [ "$rc" -eq 33 ] && [ -s "/models/$f" ]; then
+                            echo "$f already complete";
+                        else
+                            echo "download of $f failed (curl rc=$rc); re-run: just models (resumes)" >&2;
+                            exit "$rc";
+                        fi;
                     fi;
-                fi;
+                done;
             done;
             ls -lh /models/'
 
 # Verify the models exist.
 _check_models:
     @{{runtime}} run --rm --volume the-clink_models:/models {{project}}-llamampere:latest \
-        bash -c 'test -f /models/Qwen3.8-27B-UD-Q4_K_XL.gguf && test -f /models/mmproj-BF16.gguf && echo "model volume OK"' \
+        bash -c 'test -f /models/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4.gguf && test -f /models/mmproj-BF16.gguf && echo "model volume OK"' \
         || { echo "Model volume not seeded. Run: just models"; exit 1; }
 
 # Bring up the services.
