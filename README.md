@@ -48,12 +48,6 @@ Run within this project's working directory:
 just up
 ```
 
-`just up` accepts an optional engine name. The only engine currently available is `llamampere`, which is the default:
-
-```bash
-just up llamampere
-```
-
 
 ## Stopping the service
 
@@ -62,8 +56,6 @@ When you are ready to stop the service, run within this project's working direct
 ```bash
 just down
 ```
-
-`just swap <engine>` stops everything and starts a different engine.
 
 
 ## Running the benchmark

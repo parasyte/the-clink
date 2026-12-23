@@ -12,7 +12,7 @@ runtime := env_var_or_default('CRUN', 'podman')
 
 project := 'the-clink'
 
-# Inference engines known to this justfile (compose service names).
+# Inference engine (compose service name).
 engines := 'llamampere'
 
 # Build a single container.
@@ -112,24 +112,13 @@ _check_models:
         || { echo "Model volume not seeded. Run: just models"; exit 1; }
 
 # Bring up the services.
-up engine='llamampere': (_check_models)
-    @if ! echo "{{engines}}" | tr ' ' '\n' | grep -qx "{{engine}}"; then \
-        echo "Unknown engine '{{engine}}'. Known: {{engines}}"; exit 1; \
-    fi
-    @echo "Starting engine '{{engine}}'..."
-    @{{runtime}} compose --profile {{engine}} up --detach
+up: (_check_models)
+    @echo "Starting engine 'llamampere'..."
+    @{{runtime}} compose --profile {{engines}} up --detach
 
 # Tear down the services.
-down engine='llamampere':
-    @{{runtime}} compose --profile {{engine}} down
-
-# Stop everything, then start a single engine.
-swap engine='llamampere': down
-    @if ! echo "{{engines}}" | tr ' ' '\n' | grep -qx "{{engine}}"; then \
-        echo "Unknown engine '{{engine}}'. Known: {{engines}}"; exit 1; \
-    fi
-    @echo "Swapping to engine '{{engine}}'..."
-    @just up {{engine}}
+down:
+    @{{runtime}} compose --profile {{engines}} down
 
 # Benchmark the engine.
 bench:
